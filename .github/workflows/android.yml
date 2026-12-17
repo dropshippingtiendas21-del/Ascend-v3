@@ -1,0 +1,42 @@
+name: Compilar APK
+on:
+  push:
+  workflow_dispatch:
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Buscar y descomprimir el proyecto
+        run: |
+          if [ -z "$(find . -name settings.gradle)" ]; then
+            find . -iname '*.zip' -exec unzip -o -q {} -d proyecto \;
+          fi
+          F="$(find . -name settings.gradle | head -n 1)"
+          if [ -z "$F" ]; then
+            echo "No esta el ZIP del proyecto. Archivos en el repositorio:"
+            ls -R
+            exit 1
+          fi
+          echo "PROY=$(dirname "$F")" >> "$GITHUB_ENV"
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - uses: android-actions/setup-android@v3
+
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.7'
+
+      - name: Compilar
+        run: gradle -p "$PROY" assembleDebug --no-daemon
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ASCEND-APK
+          path: '**/build/outputs/apk/debug/*.apk'
+          if-no-files-found: error
